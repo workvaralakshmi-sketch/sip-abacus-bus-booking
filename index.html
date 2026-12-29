@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIP Abacus Panruti Centre — Bus Seat Booking</title>
+  <style>
+    :root {
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --success: #16a34a;
+      --warning: #eab308;
+      --danger: #dc2626;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+
+    /* Header */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    header h1 { font-size: 1.2rem; font-weight: 700; }
+    header p { font-size: 0.85rem; opacity: 0.9; }
+    .nav-tabs { display: flex; gap: 8px; }
+    .nav-btn {
+      background: rgba(255,255,255,0.18);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: 0.2s;
+    }
+    .nav-btn.active, .nav-btn:hover { background: #fff; color: var(--primary); }
+
+    /* Layout */
+    .container { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 14px; color: var(--primary-dark); }
+    .hidden { display: none !important; }
+
+    /* Info Strip */
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .info-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .info-box span { display: block; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .info-box strong { font-size: 1rem; color: var(--primary-dark); }
+
+    /* Forms */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(29,78,216,0.12); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Alerts & Badges */
+    .alert { padding: 12px 14px; border-radius: 8px; margin-top: 12px; font-size: 0.9rem; }
+    .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-paid { background: #dcfce7; color: #166534; }
+    .badge-pending { background: #fef9c3; color: #854d0e; }
+
+    /* UPI Box */
+    .upi-box {
+      background: #f8fafc;
+      border: 1px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .upi-id { font-family: monospace; font-size: 1rem; font-weight: 700; color: var(--primary-dark); }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    tr.selected-row { background: #eff6ff; outline: 2px solid var(--primary); }
+
+    /* Bus Seat Map */
+    .seat-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.82rem; }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-dot { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+
+    .bus-layout {
+      max-width: 360px;
+      margin: 0 auto;
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 18px 18px 10px 10px;
+      padding: 16px;
+    }
+    .bus-front {
+      text-align: right;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 2px dashed #cbd5e1;
+    }
+    .seat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .seat {
+      aspect-ratio: 1 / 1;
+      border-radius: 8px;
+      border: 2px solid #cbd5e1;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      transition: 0.15s;
+    }
+    .seat small { font-size: 0.62rem; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .seat.available:hover { border-color: var(--primary); background: #dbeafe; }
+    .seat.booked { background: var(--success); border-color: #15803d; color: #fff; }
+    .seat.selected-seat { background: var(--warning); border-color: #a16207; color: #000; }
+
+    .loader { text-align: center; padding: 20px; color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1>SIP Abacus Panruti Centre</h1>
+      <p>Bus Seat Booking &amp; Payment Verification Portal</p>
+    </div>
+    <div class="nav-tabs">
+      <button class="nav-btn active" onclick="switchView('parent')">Parent Portal</button>
+      <button class="nav-btn" onclick="switchView('admin')">Admin Dashboard</button>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Bus Info Strip (Loaded from Bus_Config tab) -->
+    <div class="info-strip" id="configStrip">
+      <div class="info-box"><span>Bus Name</span><strong id="cfgBusName">Loading...</strong></div>
+      <div class="info-box"><span>Fee Per Seat</span><strong id="cfgFee">₹—</strong></div>
+      <div class="info-box"><span>Boarding Point</span><strong id="cfgBoarding">Loading...</strong></div>
+      <div class="info-box"><span>Seats Available</span><strong id="cfgAvail">—</strong></div>
+    </div>
+
+    <!-- =========================
+         PARENT VIEW
+         ========================= -->
+    <section id="parentView">
+      <div class="grid-2">
+
+        <!-- Booking Form Card -->
+        <div class="card">
+          <h2>1. Book Your Bus Seat</h2>
+          <div class="upi-box">
+            <div>
+              <div style="font-size:0.78rem; color:var(--muted);">Pay via UPI (GPay / PhonePe / Paytm)</div>
+              <div class="upi-id" id="cfgUpiId">Loading UPI ID...</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="copyUpi()">Copy UPI</button>
+          </div>
+
+          <form id="bookingForm" onsubmit="submitBooking(event)">
+            <div class="form-group">
+              <label>Student Name *</label>
+              <input type="text" id="studentName" placeholder="e.g., Varshini S" required />
+            </div>
+            <div class="form-group">
+              <label>Parent Phone Number (WhatsApp) *</label>
+              <input type="tel" id="parentPhone" placeholder="10-digit mobile number" maxlength="10" required />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Number of Seats *</label>
+                <select id="seatsBooked" onchange="updateTotalAmount()">
+                  <option value="1">1 Seat</option>
+                  <option value="2">2 Seats</option>
+                  <option value="3">3 Seats</option>
+                  <option value="4">4 Seats</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Total Amount to Pay</label>
+                <input type="text" id="totalAmountDisplay" readonly value="₹0" style="font-weight:700; background:#f8fafc;" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>UPI Transaction / Ref ID (UTR) *</label>
+              <input type="text" id="upiRefId" placeholder="12-digit UPI Ref / UTR number" required />
+            </div>
+            <button type="submit" class="btn btn-primary" id="submitBtn" style="width:100%;">Submit Booking</button>
+          </form>
+          <div id="bookingFeedback"></div>
+        </div>
+
+        <!-- Status Lookup Card -->
+        <div class="card">
+          <h2>2. Check Payment &amp; Seat Status</h2>
+          <p style="font-size:0.86rem; color:var(--muted); margin-bottom:12px;">
+            Enter the parent phone number used during booking to check whether your payment is verified and view your confirmed bus seat number.
+          </p>
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <input type="tel" id="lookupPhone" placeholder="Enter 10-digit phone number" maxlength="10" />
+            <button class="btn btn-primary" onclick="lookupStatus()">Check</button>
+          </div>
+          <div id="lookupResults"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =========================
+         ADMIN VIEW
+         ========================= -->
+    <section id="adminView" class="hidden">
+
+      <!-- Admin PIN Lock -->
+      <div class="card" id="adminLockCard" style="max-width:400px; margin:40px auto; text-align:center;">
+        <h2>Admin Access</h2>
+        <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;">Enter Centre Manager PIN to manage payments and seats.</p>
+        <input type="password" id="adminPinInput" placeholder="Enter PIN" style="text-align:center; letter-spacing:4px; margin-bottom:12px;" />
+        <button class="btn btn-primary" onclick="unlockAdmin()" style="width:100%;">Unlock Dashboard</button>
+        <div id="pinError"></div>
+      </div>
+
+      <!-- Admin Dashboard Content -->
+      <div id="adminPanel" class="hidden">
+        <div class="grid-2" style="grid-template-columns: 1.4fr 1fr; align-items:start;">
+
+          <!-- Left: Bookings Table -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h2 style="margin:0;">Bookings &amp; Payment Verification</h2>
+              <button class="btn btn-sm btn-primary" onclick="loadAllData()">↻ Refresh</button>
+            </div>
+            <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
+              1. Tick <strong>Paid</strong> after verifying the UPI Ref ID.<br>
+              2. Click <strong>Select</strong> on a row, then click an available seat on the bus map to assign it.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Student</th>
+                    <th>Phone</th>
+                    <th>Seats</th>
+                    <th>Ref ID</th>
+                    <th>Paid</th>
+                    <th>Assigned</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="adminBookingsBody">
+                  <tr><td colspan="8" class="loader">Loading bookings...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Bus Seat Map -->
+          <div class="card">
+            <h2>Interactive Bus Seat Map</h2>
+            <div class="seat-legend">
+              <div class="legend-item"><span class="legend-dot" style="background:#e2e8f0; border:1px solid #94a3b8;"></span> Available</div>
+              <div class="legend-item"><span class="legend-dot" style="background:var(--warning);"></span> Selected</div>
+              <div class="legend-item"><span class="legend-dot" style="background:var(--success);"></span> Booked</div>
+            </div>
+
+            <div id="assignBanner" class="alert alert-success hidden" style="margin-top:0; margin-bottom:12px;">
+              Assigning to: <strong id="assignTargetName"></strong> (<span id="assignTargetId"></span>)<br>
+              <small>Click grey seat(s) below to select, then confirm.</small>
+              <div style="margin-top:8px; display:flex; gap:8px;">
+                <button class="btn btn-sm btn-success" onclick="confirmSeatAssignment()">Confirm Seats</button>
+                <button class="btn btn-sm" style="background:#cbd5e1;" onclick="cancelAssignment()">Cancel</button>
+              </div>
+            </div>
+
+            <div class="bus-layout">
+              <div class="bus-front">DRIVER SEAT ▲</div>
+              <div class="seat-grid" id="busSeatGrid">
+                <div class="loader" style="grid-column:span 4;">Loading seats...</div>
+              </div>
+            </div>
+            <div id="adminFeedback"></div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+  </div>
+
+  <script>
+    // ====================================================
+    // CONFIGURATION: PASTE YOUR APPS SCRIPT WEB APP URL HERE
+    // ====================================================
+    const API_URL = "YOUR_APPS_SCRIPT_WEB_APP_URL";
+    const ADMIN_PIN = "2026"; // Change this to your preferred secret PIN
+
+    // App State
+    let appData = { config: [], seats: [], bookings: [] };
+    let feePerSeat = 0;
+    let activeBooking = null;
+    let selectedSeats = [];
+
+    // Initialize on load
+    window.addEventListener("DOMContentLoaded", () => {
+      loadAllData();
+    });
+
+    function switchView(view) {
+      document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+      if (view === "parent") {
+        document.querySelectorAll(".nav-btn")[0].classList.add("active");
+        document.getElementById("parentView").classList.remove("hidden");
+        document.getElementById("adminView").classList.add("hidden");
+      } else {
+        document.querySelectorAll(".nav-btn")[1].classList.add("active");
+        document.getElementById("parentView").classList.add("hidden");
+        document.getElementById("adminView").classList.remove("hidden");
+      }
+    }
+
+    function unlockAdmin() {
+      const entered = document.getElementById("adminPinInput").value.trim();
+      if (entered === ADMIN_PIN) {
+        document.getElementById("adminLockCard").classList.add("hidden");
+        document.getElementById("adminPanel").classList.remove("hidden");
+        renderAdminView();
+      } else {
+        document.getElementById("pinError").innerHTML = `<div class="alert alert-error">Incorrect PIN.</div>`;
+      }
+    }
+
+    // Fetch all data from Google Sheets via doGet
+    async function loadAllData() {
+      try {
+        const res = await fetch(`${API_URL}?action=getAll`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error || "Failed to load data");
+
+        appData = data;
+        renderConfig();
+        renderAdminView();
+      } catch (err) {
+        console.error(err);
+        document.getElementById("cfgBusName").textContent = "Connect API URL";
+        document.getElementById("cfgBoarding").textContent = "See script setup";
+      }
+    }
+
+    function renderConfig() {
+      const cfg = appData.config[0] || {};
+      feePerSeat = Number(cfg.Fee_Per_Seat || 0);
+      const availCount = appData.seats.filter(s => String(s.Status).toLowerCase() !== "booked").length;
+
+      document.getElementById("cfgBusName").textContent = cfg.Bus_Name || "SIP Abacus Bus";
+      document.getElementById("cfgFee").textContent = feePerSeat ? `₹${feePerSeat}` : "₹0";
+      document.getElementById("cfgBoarding").textContent = cfg.Boarding_Point || "Panruti Centre";
+      document.getElementById("cfgAvail").textContent = `${availCount} / ${appData.seats.length || cfg.Total_Seats || 0}`;
+      document.getElementById("cfgUpiId").textContent = cfg.UPI_ID || "Add UPI_ID in Bus_Config tab";
+      updateTotalAmount();
+    }
+
+    function updateTotalAmount() {
+      const count = Number(document.getElementById("seatsBooked").value || 1);
+      document.getElementById("totalAmountDisplay").value = `₹${count * feePerSeat}`;
+    }
+
+    function copyUpi() {
+      const upi = document.getElementById("cfgUpiId").textContent;
+      navigator.clipboard.writeText(upi);
+      alert("Copied UPI ID: " + upi);
+    }
+
+    // Submit Parent Booking (doPost: createBooking)
+    async function submitBooking(e) {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const feedback = document.getElementById("bookingFeedback");
+      const seatsBooked = Number(document.getElementById("seatsBooked").value);
+
+      const payload = {
+        action: "createBooking",
+        studentName: document.getElementById("studentName").value.trim(),
+        parentPhone: document.getElementById("parentPhone").value.trim(),
+        seatsBooked: seatsBooked,
+        amountPaid: seatsBooked * feePerSeat,
+        upiRefId: document.getElementById("upiRefId").value.trim()
+      };
+
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+      feedback.innerHTML = "";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        feedback.innerHTML = `
+          <div class="alert alert-success">
+            Booking submitted! Your Booking ID is <strong>${data.bookingId}</strong>.<br>
+            Status: <strong>Pending Verification</strong>. Once verified by the centre, your seat number will appear under "Check Payment &amp; Seat Status".
+          </div>`;
+        document.getElementById("bookingForm").reset();
+        updateTotalAmount();
+        loadAllData();
+      } catch (err) {
+        feedback.innerHTML = `<div class="alert alert-error">Error: ${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit Booking";
+      }
+    }
+
+    // Parent Lookup
+    async function lookupStatus() {
+      const phone = document.getElementById("lookupPhone").value.trim();
+      const container = document.getElementById("lookupResults");
+      if (!phone) return;
+      container.innerHTML = `<div class="loader">Checking status...</div>`;
+
+      try {
+        const res = await fetch(`${API_URL}?action=lookup&phone=${encodeURIComponent(phone)}`);
+        const data = await res.json();
+        if (!data.bookings
