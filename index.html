@@ -62,6 +62,17 @@
     .card h2 { font-size: 1.1rem; margin-bottom: 14px; color: var(--primary-dark); }
     .hidden { display: none !important; }
 
+    /* Config Banner */
+    .config-warning {
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+    }
+
     /* Info Strip */
     .info-strip {
       display: grid;
@@ -112,10 +123,22 @@
     .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* Alerts & Badges */
+    /* Alerts & Receipt */
     .alert { padding: 12px 14px; border-radius: 8px; margin-top: 12px; font-size: 0.9rem; }
     .alert-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
     .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .receipt-box {
+      background: #f0fdf4;
+      border: 2px dashed #16a34a;
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 14px;
+      font-size: 0.9rem;
+    }
+    .receipt-box h3 { color: #166534; margin-bottom: 8px; font-size: 1rem; }
+    .receipt-row { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid #dcfce7; }
+    .receipt-row:last-child { border-bottom: none; }
+
     .badge {
       display: inline-block;
       padding: 3px 8px;
@@ -207,12 +230,17 @@
       <p>Bus Seat Booking &amp; Payment Verification Portal</p>
     </div>
     <div class="nav-tabs">
-      <button class="nav-btn active" onclick="switchView('parent')">Parent Portal</button>
-      <button class="nav-btn" onclick="switchView('admin')">Admin Dashboard</button>
+      <button type="button" class="nav-btn active" id="navParentBtn">Parent Portal</button>
+      <button type="button" class="nav-btn" id="navAdminBtn">Admin Dashboard</button>
     </div>
   </header>
 
   <div class="container">
+
+    <!-- Warning shown only if API_URL has not been replaced -->
+    <div id="apiConfigWarning" class="config-warning hidden">
+      <strong>Setup Required:</strong> Open this file in your GitHub editor and replace <code>YOUR_APPS_SCRIPT_WEB_APP_URL</code> with your deployed Google Apps Script Web App URL (ending in <code>/exec</code>), then commit the change.
+    </div>
 
     <!-- Bus Info Strip (Loaded from Bus_Config tab) -->
     <div class="info-strip" id="configStrip">
@@ -239,7 +267,7 @@
             <button type="button" class="btn btn-sm btn-primary" onclick="copyUpi()">Copy UPI</button>
           </div>
 
-          <form id="bookingForm" onsubmit="submitBooking(event)">
+          <form id="bookingForm">
             <div class="form-group">
               <label>Student Name *</label>
               <input type="text" id="studentName" placeholder="e.g., Varshini S" required />
@@ -251,7 +279,7 @@
             <div class="grid-2">
               <div class="form-group">
                 <label>Number of Seats *</label>
-                <select id="seatsBooked" onchange="updateTotalAmount()">
+                <select id="seatsBooked">
                   <option value="1">1 Seat</option>
                   <option value="2">2 Seats</option>
                   <option value="3">3 Seats</option>
@@ -280,7 +308,7 @@
           </p>
           <div style="display:flex; gap:8px; margin-bottom:14px;">
             <input type="tel" id="lookupPhone" placeholder="Enter 10-digit phone number" maxlength="10" />
-            <button class="btn btn-primary" onclick="lookupStatus()">Check</button>
+            <button type="button" class="btn btn-primary" id="lookupBtn">Check</button>
           </div>
           <div id="lookupResults"></div>
         </div>
@@ -298,7 +326,7 @@
         <h2>Admin Access</h2>
         <p style="font-size:0.85rem; color:var(--muted); margin-bottom:14px;">Enter Centre Manager PIN to manage payments and seats.</p>
         <input type="password" id="adminPinInput" placeholder="Enter PIN" style="text-align:center; letter-spacing:4px; margin-bottom:12px;" />
-        <button class="btn btn-primary" onclick="unlockAdmin()" style="width:100%;">Unlock Dashboard</button>
+        <button type="button" class="btn btn-primary" id="unlockAdminBtn" style="width:100%;">Unlock Dashboard</button>
         <div id="pinError"></div>
       </div>
 
@@ -310,7 +338,7 @@
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
               <h2 style="margin:0;">Bookings &amp; Payment Verification</h2>
-              <button class="btn btn-sm btn-primary" onclick="loadAllData()">↻ Refresh</button>
+              <button type="button" class="btn btn-sm btn-primary" id="refreshBtn">↻ Refresh</button>
             </div>
             <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">
               1. Tick <strong>Paid</strong> after verifying the UPI Ref ID.<br>
@@ -350,8 +378,8 @@
               Assigning to: <strong id="assignTargetName"></strong> (<span id="assignTargetId"></span>)<br>
               <small>Click grey seat(s) below to select, then confirm.</small>
               <div style="margin-top:8px; display:flex; gap:8px;">
-                <button class="btn btn-sm btn-success" onclick="confirmSeatAssignment()">Confirm Seats</button>
-                <button class="btn btn-sm" style="background:#cbd5e1;" onclick="cancelAssignment()">Cancel</button>
+                <button type="button" class="btn btn-sm btn-success" id="confirmSeatsBtn">Confirm Seats</button>
+                <button type="button" class="btn btn-sm" style="background:#cbd5e1;" id="cancelAssignBtn">Cancel</button>
               </div>
             </div>
 
@@ -374,6 +402,7 @@
   <script>
     // ====================================================
     // CONFIGURATION: PASTE YOUR APPS SCRIPT WEB APP URL HERE
+    // It must start with https://script.google.com/macros/s/.../exec
     // ====================================================
     const API_URL = "https://script.google.com/macros/s/AKfycbwooflaym61HXAlfMQ4gG--kmecB_2XCP9Ls50BPdpSIzkFGnjdRp3iVMTgU9QqvVjH/exec";
     const ADMIN_PIN = "2026"; // Change this to your preferred secret PIN
@@ -384,49 +413,102 @@
     let activeBooking = null;
     let selectedSeats = [];
 
-    // Initialize on load
-    window.addEventListener("DOMContentLoaded", () => {
+    function isApiConfigured() {
+      return API_URL && API_URL.startsWith("https://script.google.com/");
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // Attach all event listeners reliably
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("navParentBtn").addEventListener("click", () => switchView("parent"));
+      document.getElementById("navAdminBtn").addEventListener("click", () => switchView("admin"));
+      document.getElementById("unlockAdminBtn").addEventListener("click", unlockAdmin);
+      document.getElementById("adminPinInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") unlockAdmin();
+      });
+      document.getElementById("bookingForm").addEventListener("submit", submitBooking);
+      document.getElementById("seatsBooked").addEventListener("change", updateTotalAmount);
+      document.getElementById("lookupBtn").addEventListener("click", lookupStatus);
+      document.getElementById("refreshBtn").addEventListener("click", loadAllData);
+      document.getElementById("confirmSeatsBtn").addEventListener("click", confirmSeatAssignment);
+      document.getElementById("cancelAssignBtn").addEventListener("click", cancelAssignment);
+
+      if (!isApiConfigured()) {
+        document.getElementById("apiConfigWarning").classList.remove("hidden");
+      }
       loadAllData();
     });
 
     function switchView(view) {
-      document.querySelectorAll(".nav-btn").forEach(btn => btn.classList.remove("active"));
+      const parentBtn = document.getElementById("navParentBtn");
+      const adminBtn = document.getElementById("navAdminBtn");
+      const parentView = document.getElementById("parentView");
+      const adminView = document.getElementById("adminView");
+
       if (view === "parent") {
-        document.querySelectorAll(".nav-btn")[0].classList.add("active");
-        document.getElementById("parentView").classList.remove("hidden");
-        document.getElementById("adminView").classList.add("hidden");
+        parentBtn.classList.add("active");
+        adminBtn.classList.remove("active");
+        parentView.classList.remove("hidden");
+        adminView.classList.add("hidden");
       } else {
-        document.querySelectorAll(".nav-btn")[1].classList.add("active");
-        document.getElementById("parentView").classList.add("hidden");
-        document.getElementById("adminView").classList.remove("hidden");
+        adminBtn.classList.add("active");
+        parentBtn.classList.remove("active");
+        parentView.classList.add("hidden");
+        adminView.classList.remove("hidden");
       }
     }
 
     function unlockAdmin() {
       const entered = document.getElementById("adminPinInput").value.trim();
+      const pinErr = document.getElementById("pinError");
       if (entered === ADMIN_PIN) {
+        pinErr.innerHTML = "";
         document.getElementById("adminLockCard").classList.add("hidden");
         document.getElementById("adminPanel").classList.remove("hidden");
         renderAdminView();
       } else {
-        document.getElementById("pinError").innerHTML = `<div class="alert alert-error">Incorrect PIN.</div>`;
+        pinErr.innerHTML = `<div class="alert alert-error">Incorrect PIN. Default PIN is <strong>${escapeHtml(ADMIN_PIN)}</strong> unless changed in code.</div>`;
       }
     }
 
     // Fetch all data from Google Sheets via doGet
     async function loadAllData() {
+      if (!isApiConfigured()) {
+        document.getElementById("cfgBusName").textContent = "API URL Not Set";
+        document.getElementById("cfgBoarding").textContent = "Update index.html";
+        document.getElementById("cfgUpiId").textContent = "Connect Google Apps Script";
+        document.getElementById("cfgAvail").textContent = "—";
+        renderAdminView();
+        return;
+      }
+
       try {
         const res = await fetch(`${API_URL}?action=getAll`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data.success) throw new Error(data.error || "Failed to load data");
 
-        appData = data;
+        appData = {
+          config: data.config || [],
+          seats: data.seats || [],
+          bookings: data.bookings || []
+        };
         renderConfig();
         renderAdminView();
       } catch (err) {
-        console.error(err);
-        document.getElementById("cfgBusName").textContent = "Connect API URL";
-        document.getElementById("cfgBoarding").textContent = "See script setup";
+        console.error("Load error:", err);
+        document.getElementById("cfgBusName").textContent = "Connection Error";
+        document.getElementById("cfgBoarding").textContent = "Check Deployment";
+        document.getElementById("adminBookingsBody").innerHTML =
+          `<tr><td colspan="8" class="alert alert-error">Could not connect to Google Sheet: ${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
@@ -450,8 +532,12 @@
 
     function copyUpi() {
       const upi = document.getElementById("cfgUpiId").textContent;
-      navigator.clipboard.writeText(upi);
-      alert("Copied UPI ID: " + upi);
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(upi);
+        alert("Copied UPI ID: " + upi);
+      } else {
+        prompt("Copy UPI ID:", upi);
+      }
     }
 
     // Submit Parent Booking (doPost: createBooking)
@@ -459,15 +545,30 @@
       e.preventDefault();
       const btn = document.getElementById("submitBtn");
       const feedback = document.getElementById("bookingFeedback");
-      const seatsBooked = Number(document.getElementById("seatsBooked").value);
+
+      if (!isApiConfigured()) {
+        feedback.innerHTML = `<div class="alert alert-error"><strong>Not Connected:</strong> Please paste your deployed Google Apps Script Web App URL into <code>API_URL</code> inside <code>index.html</code> first.</div>`;
+        return;
+      }
+
+      const studentName = document.getElementById("studentName").value.trim();
+      const parentPhone = document.getElementById("parentPhone").value.replace(/\D/g, "");
+      const seatsBooked = Number(document.getElementById("seatsBooked").value || 1);
+      const amountPaid = seatsBooked * feePerSeat;
+      const upiRefId = document.getElementById("upiRefId").value.trim();
+
+      if (!studentName || parentPhone.length < 10 || !upiRefId) {
+        feedback.innerHTML = `<div class="alert alert-error">Please enter Student Name, a valid 10-digit Parent Phone, and UPI Ref ID.</div>`;
+        return;
+      }
 
       const payload = {
         action: "createBooking",
-        studentName: document.getElementById("studentName").value.trim(),
-        parentPhone: document.getElementById("parentPhone").value.trim(),
-        seatsBooked: seatsBooked,
-        amountPaid: seatsBooked * feePerSeat,
-        upiRefId: document.getElementById("upiRefId").value.trim()
+        studentName,
+        parentPhone,
+        seatsBooked,
+        amountPaid,
+        upiRefId
       };
 
       btn.disabled = true;
@@ -480,19 +581,34 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload)
         });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.error);
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error("Unexpected response from Apps Script. Make sure deployment access is set to 'Anyone'.");
+        }
+        if (!data.success) throw new Error(data.error || "Booking failed");
 
+        const nowStr = new Date().toLocaleString("en-IN");
         feedback.innerHTML = `
-          <div class="alert alert-success">
-            Booking submitted! Your Booking ID is <strong>${data.bookingId}</strong>.<br>
-            Status: <strong>Pending Verification</strong>. Once verified by the centre, your seat number will appear under "Check Payment &amp; Seat Status".
+          <div class="receipt-box">
+            <h3>✓ Booking Receipt (Pending Verification)</h3>
+            <div class="receipt-row"><span>Booking ID:</span><strong>${escapeHtml(data.bookingId)}</strong></div>
+            <div class="receipt-row"><span>Student Name:</span><strong>${escapeHtml(studentName)}</strong></div>
+            <div class="receipt-row"><span>Parent Phone:</span><strong>${escapeHtml(parentPhone)}</strong></div>
+            <div class="receipt-row"><span>Seats Requested:</span><strong>${seatsBooked}</strong></div>
+            <div class="receipt-row"><span>Amount:</span><strong>₹${amountPaid}</strong></div>
+            <div class="receipt-row"><span>UPI Ref ID:</span><strong>${escapeHtml(upiRefId)}</strong></div>
+            <div class="receipt-row"><span>Submitted:</span><span>${escapeHtml(nowStr)}</span></div>
+            <div class="receipt-row"><span>Status:</span><span class="badge badge-pending">PENDING VERIFICATION</span></div>
+            <p style="margin-top:8px; font-size:0.8rem; color:var(--muted);">Save this receipt or take a screenshot. Once verified by the centre, your seat number will appear under "Check Payment &amp; Seat Status".</p>
           </div>`;
         document.getElementById("bookingForm").reset();
         updateTotalAmount();
         loadAllData();
       } catch (err) {
-        feedback.innerHTML = `<div class="alert alert-error">Error: ${err.message}</div>`;
+        feedback.innerHTML = `<div class="alert alert-error">Error: ${escapeHtml(err.message)}</div>`;
       } finally {
         btn.disabled = false;
         btn.textContent = "Submit Booking";
@@ -501,13 +617,228 @@
 
     // Parent Lookup
     async function lookupStatus() {
-      const phone = document.getElementById("lookupPhone").value.trim();
+      const rawPhone = document.getElementById("lookupPhone").value;
+      const phone = rawPhone.replace(/\D/g, "");
       const container = document.getElementById("lookupResults");
-      if (!phone) return;
+
+      if (!isApiConfigured()) {
+        container.innerHTML = `<div class="alert alert-error"><strong>Not Connected:</strong> Please paste your deployed Google Apps Script Web App URL into <code>API_URL</code> inside <code>index.html</code> first.</div>`;
+        return;
+      }
+
+      if (phone.length < 10) {
+        container.innerHTML = `<div class="alert alert-error">Please enter a valid 10-digit phone number.</div>`;
+        return;
+      }
+
       container.innerHTML = `<div class="loader">Checking status...</div>`;
 
       try {
         const res = await fetch(`${API_URL}?action=lookup&phone=${encodeURIComponent(phone)}`);
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error("Could not read response from Apps Script. Check that 'Who has access' is set to 'Anyone'.");
+        }
+        if (!data.success) throw new Error(data.error || "Lookup failed");
+
+        if (!data.bookings || data.bookings.length === 0) {
+          container.innerHTML = `<div class="alert alert-error">No bookings found for ${escapeHtml(phone)}.</div>`;
+          return;
+        }
+
+        container.innerHTML = data.bookings.map(b => {
+          const isPaid = b.Paid_Status === true || String(b.Paid_Status).toUpperCase() === "TRUE";
+          return `
+            <div style="border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:10px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong>${escapeHtml(b.Student_Name)} (${escapeHtml(b.Booking_ID)})</strong>
+                <span class="badge ${isPaid ? 'badge-paid' : 'badge-pending'}">${isPaid ? 'PAID ✓' : 'PENDING'}</span>
+              </div>
+              <div style="font-size:0.85rem; margin-top:6px; color:var(--muted);">
+                Seats Requested: ${escapeHtml(b.Seats_Booked)} &nbsp;|&nbsp; Ref ID: ${escapeHtml(b.UPI_Ref_ID)}
+              </div>
+              <div style="font-size:0.95rem; margin-top:6px;">
+                Assigned Seat(s): <strong>${escapeHtml(b.Assigned_Seat || 'Not assigned yet')}</strong>
+              </div>
+            </div>`;
+        }).join("");
+      } catch (err) {
+        container.innerHTML = `<div class="alert alert-error">Error fetching status: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    // Render Admin Table & Seat Map
+    function renderAdminView() {
+      renderAdminBookings();
+      renderSeatMap();
+    }
+
+    function renderAdminBookings() {
+      const tbody = document.getElementById("adminBookingsBody");
+      if (!isApiConfigured()) {
+        tbody.innerHTML = `<tr><td colspan="8" class="loader">Set API_URL in index.html to load bookings from Google Sheets.</td></tr>`;
+        return;
+      }
+      if (!appData.bookings.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="loader">No bookings yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = appData.bookings.map((b, idx) => {
+        const isPaid = b.Paid_Status === true || String(b.Paid_Status).toUpperCase() === "TRUE";
+        const isSelected = activeBooking && activeBooking.Booking_ID === b.Booking_ID;
+        const phoneClean = String(b.Parent_Phone || "").replace(/\D/g, "");
+        const waText = encodeURIComponent(
+          `Hi! Your payment for ${b.Student_Name} (${b.Booking_ID}) is confirmed for the SIP Abacus Panruti Centre bus trip. Your assigned seat(s): ${b.Assigned_Seat || 'TBD'}.`
+        );
+
+        return `
+          <tr class="${isSelected ? 'selected-row' : ''}">
+            <td><strong>${escapeHtml(b.Booking_ID)}</strong></td>
+            <td>${escapeHtml(b.Student_Name)}</td>
+            <td>${escapeHtml(b.Parent_Phone)}</td>
+            <td>${escapeHtml(b.Seats_Booked)}</td>
+            <td><small>${escapeHtml(b.UPI_Ref_ID)}</small></td>
+            <td>
+              <input type="checkbox" ${isPaid ? "checked" : ""}
+                onchange="togglePaidStatus('${escapeHtml(b.Booking_ID)}', this.checked)"
+                style="width:18px; height:18px; cursor:pointer;" />
+            </td>
+            <td><strong>${escapeHtml(b.Assigned_Seat || '—')}</strong></td>
+            <td style="white-space:nowrap;">
+              <button type="button" class="btn btn-sm btn-primary" onclick="startAssignSeatByIndex(${idx})">Select</button>
+              ${isPaid && b.Assigned_Seat ? `<a class="btn btn-sm btn-success" style="text-decoration:none;" target="_blank" href="https://wa.me/91${phoneClean.slice(-10)}?text=${waText}">WA</a>` : ''}
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderSeatMap() {
+      const grid = document.getElementById("busSeatGrid");
+      if (!appData.seats.length) {
+        grid.innerHTML = `<div class="loader" style="grid-column:span 4;">Add seat rows (A1, A2, etc.) in the Bus_Seats tab.</div>`;
+        return;
+      }
+
+      grid.innerHTML = appData.seats.map(seat => {
+        const isBooked = String(seat.Status).toLowerCase() === "booked";
+        const isSelected = selectedSeats.includes(seat.Seat_No);
+        const owner = appData.bookings.find(b => b.Booking_ID === seat.Booking_ID);
+        const cls = isSelected ? "selected-seat" : (isBooked ? "booked" : "available");
+        const label = isBooked && owner ? String(owner.Student_Name).split(" ")[0] : (isBooked ? seat.Booking_ID : "");
+
+        return `
+          <div class="seat ${cls}" onclick="handleSeatClick('${escapeHtml(seat.Seat_No)}', ${isBooked}, '${escapeHtml(seat.Booking_ID || '')}')">
+            <span>${escapeHtml(seat.Seat_No)}</span>
+            ${label ? `<small>${escapeHtml(label)}</small>` : ''}
+          </div>`;
+      }).join("");
+    }
+
+    // Admin Actions
+    async function togglePaidStatus(bookingId, paidStatus) {
+      const fb = document.getElementById("adminFeedback");
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "togglePaid", bookingId, paidStatus })
+        });
         const data = await res.json();
-        if (!data.bookings
-const API_URL = "https://script.google.com/macros/s/AKfycbwooflaym61HXAlfMQ4gG--kmecB_2XCP9Ls50BPdpSIzkFGnjdRp3iVMTgU9QqvVjH/exec";
+        if (!data.success) throw new Error(data.error);
+        loadAllData();
+      } catch (err) {
+        fb.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function startAssignSeatByIndex(idx) {
+      const booking = appData.bookings[idx];
+      if (!booking) return;
+      activeBooking = booking;
+      selectedSeats = [];
+      document.getElementById("assignTargetName").textContent = booking.Student_Name;
+      document.getElementById("assignTargetId").textContent = booking.Booking_ID;
+      document.getElementById("assignBanner").classList.remove("hidden");
+      renderAdminView();
+    }
+
+    function cancelAssignment() {
+      activeBooking = null;
+      selectedSeats = [];
+      document.getElementById("assignBanner").classList.add("hidden");
+      renderAdminView();
+    }
+
+    function handleSeatClick(seatNo, isBooked, ownerId) {
+      if (isBooked && !activeBooking) {
+        if (confirm(`Release seat ${seatNo} from booking ${ownerId}?`)) {
+          releaseSeat(seatNo);
+        }
+        return;
+      }
+      if (!activeBooking) {
+        alert("Click 'Select' next to a parent in the table first, then click available seat(s).");
+        return;
+      }
+      if (isBooked && ownerId !== activeBooking.Booking_ID) {
+        alert(`Seat ${seatNo} is already booked by ${ownerId}.`);
+        return;
+      }
+      if (selectedSeats.includes(seatNo)) {
+        selectedSeats = selectedSeats.filter(s => s !== seatNo);
+      } else {
+        selectedSeats.push(seatNo);
+      }
+      renderSeatMap();
+    }
+
+    async function confirmSeatAssignment() {
+      if (!activeBooking || !selectedSeats.length) {
+        alert("Please select at least one seat.");
+        return;
+      }
+      const fb = document.getElementById("adminFeedback");
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "assignSeat",
+            bookingId: activeBooking.Booking_ID,
+            seatNos: selectedSeats
+          })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        fb.innerHTML = `<div class="alert alert-success">Assigned <strong>${escapeHtml(data.assignedSeat)}</strong> to ${escapeHtml(activeBooking.Student_Name)}!</div>`;
+        cancelAssignment();
+        loadAllData();
+      } catch (err) {
+        fb.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    async function releaseSeat(seatNo) {
+      const fb = document.getElementById("adminFeedback");
+      try {
+        const res = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "releaseSeat", seatNo })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+        fb.innerHTML = `<div class="alert alert-success">Seat ${escapeHtml(seatNo)} released.</div>`;
+        loadAllData();
+      } catch (err) {
+        fb.innerHTML = `<div class="alert alert-error">${escapeHtml(err.message)}</div>`;
+      }
+    }
+  </script>
+</body>
+</html>
